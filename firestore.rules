@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.quizzesCompleted is int && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 100000 &&
+             data.totalCorrectAnswers is int && data.totalCorrectAnswers >= 0 && data.totalCorrectAnswers <= 1000000 &&
+             data.masteredLetters is list && data.masteredLetters.size() <= 28 &&
+             (data.masteredLetters.size() == 0 || data.masteredLetters[0] is string) &&
+             data.learnedWords is list && data.learnedWords.size() <= 200 &&
+             (data.learnedWords.size() == 0 || data.learnedWords[0] is string) &&
+             data.lastPracticeDate is string && data.lastPracticeDate.size() <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFlashcard(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.arabicText is string && data.arabicText.size() >= 1 && data.arabicText.size() <= 120 &&
+             data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 160 &&
+             data.transliteration is string && data.transliteration.size() <= 120 &&
+             data.exampleNote is string && data.exampleNote.size() <= 240 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.masteryLevel is int && data.masteryLevel >= 0 && data.masteryLevel <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuizResult(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.mode is string && data.mode in ['letters', 'vocabulary', 'listening'] &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+             data.score <= data.totalQuestions &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'xp', 'streakDays',
+                         'quizzesCompleted', 'totalCorrectAnswers',
+                         'masteredLetters', 'learnedWords', 'lastPracticeDate',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'xp', 'streakDays',
+                         'quizzesCompleted', 'totalCorrectAnswers',
+                         'masteredLetters', 'learnedWords', 'lastPracticeDate',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProgress(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProgress(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'xp', 'streakDays',
+                         'quizzesCompleted', 'totalCorrectAnswers',
+                         'masteredLetters', 'learnedWords',
+                         'lastPracticeDate', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /flashcards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'arabicText', 'meaning', 'transliteration',
+                           'exampleNote', 'category', 'masteryLevel', 'reviewCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'arabicText', 'meaning', 'transliteration',
+                           'exampleNote', 'category', 'masteryLevel', 'reviewCount',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFlashcard(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFlashcard(incoming(), userId) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['masteryLevel', 'reviewCount', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['arabicText', 'meaning', 'transliteration', 'exampleNote', 'category', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /quiz_results/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(resultId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'mode', 'score', 'totalQuestions', 'xpEarned', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'mode', 'score', 'totalQuestions', 'xpEarned', 'createdAt'
+                         ]) &&
+                         isValidQuizResult(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+    }
+  }
+}

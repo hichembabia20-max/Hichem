@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Tracks an authenticated learner's Arabic progress, XP, streak, mastered letters, and learned vocabulary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this learning profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Learner display name shown on home and profile."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total accumulated experience points."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive days of Arabic practice."
+        },
+        "quizzesCompleted": {
+          "type": "integer",
+          "description": "Total completed interactive quizzes."
+        },
+        "totalCorrectAnswers": {
+          "type": "integer",
+          "description": "Total correct quiz answers."
+        },
+        "masteredLetters": {
+          "type": "array",
+          "description": "Bounded list of up to 28 Arabic letter IDs mastered by the learner."
+        },
+        "learnedWords": {
+          "type": "array",
+          "description": "Bounded list of up to 200 Arabic vocabulary word IDs learned by the learner."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "description": "ISO date YYYY-MM-DD of the most recent practice session."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "xp",
+        "streakDays",
+        "quizzesCompleted",
+        "totalCorrectAnswers",
+        "masteredLetters",
+        "learnedWords",
+        "lastPracticeDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "A user-saved or custom Arabic study flashcard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this flashcard."
+        },
+        "arabicText": {
+          "type": "string",
+          "description": "Arabic word or phrase on the front of the card."
+        },
+        "meaning": {
+          "type": "string",
+          "description": "Meaning or explanation on the back of the card."
+        },
+        "transliteration": {
+          "type": "string",
+          "description": "Phonetic pronunciation guide."
+        },
+        "exampleNote": {
+          "type": "string",
+          "description": "Optional usage note or example sentence."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category tag for organizing flashcards."
+        },
+        "masteryLevel": {
+          "type": "integer",
+          "description": "Mastery rating from 0 to 5."
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Number of times reviewed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on update."
+        }
+      },
+      "required": [
+        "userId",
+        "arabicText",
+        "meaning",
+        "transliteration",
+        "exampleNote",
+        "category",
+        "masteryLevel",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Completed Arabic quiz attempt history record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID who completed the quiz."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["letters", "vocabulary", "listening"],
+          "description": "Quiz mode identifier."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Number of correct answers."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions in the quiz."
+        },
+        "xpEarned": {
+          "type": "integer",
+          "description": "XP awarded for this quiz."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": [
+        "userId",
+        "mode",
+        "score",
+        "totalQuestions",
+        "xpEarned",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Per-user Arabic learning progress and stats."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "User's saved and custom Arabic study flashcards."
+    },
+    "/users/{userId}/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "User's completed Arabic quiz history."
+    }
+  }
+}
